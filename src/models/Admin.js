@@ -35,6 +35,8 @@ const adminSchema = new mongoose.Schema(
       }),
     },
     isActive: { type: Boolean, default: true },
+    passwordResetToken: { type: String, default: null, select: false },
+    passwordResetExpires: { type: Date, default: null, select: false },
   },
   { timestamps: true },
 )

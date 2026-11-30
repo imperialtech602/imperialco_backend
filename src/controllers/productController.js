@@ -6,6 +6,7 @@ import {
   buildProductTemplateBuffer,
 } from '../utils/excelImport.js'
 import { fetchProductsFromGoogleSheet } from '../utils/sheetsImport.js'
+import { writeActivityLog } from '../utils/activityLog.js'
 
 async function upsertProductRows(rows, parseErrors = []) {
   const rowErrors = [...parseErrors]
@@ -269,6 +270,14 @@ export async function createProduct(req, res, next) {
     if (existing) throw new AppError('A product with this item id already exists', 409)
 
     const product = await Product.create(body)
+    writeActivityLog({
+      req,
+      action: 'products.create',
+      resourceType: 'product',
+      resourceId: product._id,
+      resourceLabel: product.itemName || product.itemId,
+      meta: { itemId: product.itemId },
+    })
     res.status(201).json({ success: true, data: toAdminProduct(product) })
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -294,6 +303,14 @@ export async function updateProduct(req, res, next) {
       runValidators: true,
     })
     if (!product) throw new AppError('Product not found', 404)
+    writeActivityLog({
+      req,
+      action: 'products.update',
+      resourceType: 'product',
+      resourceId: product._id,
+      resourceLabel: product.itemName || product.itemId,
+      meta: { itemId: product.itemId },
+    })
     res.json({ success: true, data: toAdminProduct(product) })
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -307,6 +324,14 @@ export async function deleteProduct(req, res, next) {
   try {
     const product = await Product.findByIdAndDelete(req.params.id)
     if (!product) throw new AppError('Product not found', 404)
+    writeActivityLog({
+      req,
+      action: 'products.delete',
+      resourceType: 'product',
+      resourceId: product._id,
+      resourceLabel: product.itemName || product.itemId,
+      meta: { itemId: product.itemId },
+    })
     res.json({ success: true, message: 'Product deleted' })
   } catch (error) {
     next(error)
@@ -323,6 +348,18 @@ export async function importProducts(req, res, next) {
     }
 
     const result = await upsertProductRows(rows, errors)
+    writeActivityLog({
+      req,
+      action: 'products.import',
+      resourceType: 'product',
+      resourceLabel: req.file.originalname || 'excel-import',
+      meta: {
+        created: result.created,
+        updated: result.updated,
+        total: result.total,
+        errorCount: result.errors?.length || 0,
+      },
+    })
     res.json({ success: true, data: result })
   } catch (error) {
     next(error)
@@ -338,6 +375,18 @@ export async function syncProductsFromSheets(req, res, next) {
     }
 
     const result = await upsertProductRows(rows, errors)
+    writeActivityLog({
+      req,
+      action: 'products.sync',
+      resourceType: 'product',
+      resourceLabel: 'google-sheets',
+      meta: {
+        created: result.created,
+        updated: result.updated,
+        total: result.total,
+        errorCount: result.errors?.length || 0,
+      },
+    })
     res.json({
       success: true,
       data: {

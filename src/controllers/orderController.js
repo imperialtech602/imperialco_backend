@@ -7,6 +7,7 @@ import { AppError } from '../middleware/errorHandler.js'
 import { generateOrderNumber } from '../utils/orderNumber.js'
 import { uploadsDir } from '../middleware/upload.js'
 import { sendOrderEmails } from '../utils/mailer.js'
+import { writeActivityLog } from '../utils/activityLog.js'
 
 function serializeOrder(order) {
   const data = order.toObject ? order.toObject() : { ...order }
@@ -280,6 +281,13 @@ export async function deleteOrder(req, res, next) {
     }
 
     await order.deleteOne()
+    writeActivityLog({
+      req,
+      action: 'orders.delete',
+      resourceType: 'order',
+      resourceId: order._id,
+      resourceLabel: order.orderNumber,
+    })
     res.json({
       success: true,
       message: 'Order deleted',
@@ -298,6 +306,14 @@ export async function updateOrder(req, res, next) {
       runValidators: true,
     })
     if (!order) throw new AppError('Order not found', 404)
+    writeActivityLog({
+      req,
+      action: 'orders.update',
+      resourceType: 'order',
+      resourceId: order._id,
+      resourceLabel: order.orderNumber,
+      meta: body,
+    })
     res.json({ success: true, data: serializeOrder(order) })
   } catch (error) {
     if (error instanceof z.ZodError) {

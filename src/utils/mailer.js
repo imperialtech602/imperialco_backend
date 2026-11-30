@@ -104,9 +104,9 @@ function logoAttachment() {
 
 function customerHeaderHtml() {
   if (!fs.existsSync(logoPath)) {
-    return '<p style="margin:0;color:#282a74;font-size:18px;font-weight:700;">Imperial Co</p>'
+    return '<p style="margin:0;color:#282a74;font-size:14px;font-weight:700;letter-spacing:0.02em;">Imperial Co</p>'
   }
-  return `<img src="cid:${LOGO_CID}" alt="Imperial Co" width="180" height="48" style="display:block;width:180px;height:48px;border:0;outline:none;text-decoration:none;" />`
+  return `<img src="cid:${LOGO_CID}" alt="Imperial Co" width="120" height="32" style="display:block;width:120px;height:32px;border:0;outline:none;text-decoration:none;" />`
 }
 
 function buildAcknowledgementContent(order) {
@@ -140,7 +140,7 @@ function buildAcknowledgementContent(order) {
         <p style="margin:0 0 12px;">Hi ${escapeHtml(order.firstName)},</p>
         <p style="margin:0 0 12px;">
           Thank you for your quote request. We have received order
-          <strong>${escapeHtml(order.orderNumber)}</strong> and our customer team will follow up
+          <strong>${escapeHtml(order.orderNumber)}</strong> and our customer services team will follow up
           with availability, lead time, and shipping options.
         </p>
         ${
@@ -163,7 +163,7 @@ function buildAcknowledgementContent(order) {
     `Hi ${order.firstName},`,
     '',
     `Thank you for your quote request. We have received order ${order.orderNumber}.`,
-    'Our sourcing team will follow up with availability, lead time, and shipping options.',
+    'Our customer services team will follow up with availability, lead time, and shipping options.',
     '',
     'Imperial Co · cs@imperialco.biz',
   ].join('\n')
@@ -321,6 +321,75 @@ export async function sendOrderEmails(order) {
   }
 
   return results
+}
+
+function primaryClientOrigin() {
+  return (
+    String(env.clientOrigin)
+      .split(',')
+      .map((origin) => origin.trim())
+      .find(Boolean) || 'http://localhost:5173'
+  )
+}
+
+export async function sendPasswordResetEmail(admin, rawToken) {
+  if (!isMailConfigured()) {
+    console.warn('[mailer] Email not configured — cannot send password reset')
+    return { skipped: true }
+  }
+
+  const resetUrl = `${primaryClientOrigin()}/admin/reset-password?token=${encodeURIComponent(rawToken)}`
+  const name = admin.name || 'there'
+
+  const html = `
+    <div style="font-family:Manrope,Arial,sans-serif;max-width:560px;margin:0 auto;color:#1a1a2e;">
+      <div style="background:#282a74;padding:20px 24px;border-radius:12px 12px 0 0;">
+        <p style="margin:0;color:#fff;font-size:18px;font-weight:700;">Reset your password</p>
+        <p style="margin:4px 0 0;color:rgba(255,255,255,0.75);font-size:13px;">Imperial Co Admin</p>
+      </div>
+      <div style="border:1px solid #e8e9ff;border-top:none;padding:24px;border-radius:0 0 12px 12px;">
+        <p style="margin:0 0 12px;">Hi ${escapeHtml(name)},</p>
+        <p style="margin:0 0 12px;">
+          We received a request to reset the password for
+          <strong>${escapeHtml(admin.email)}</strong>.
+        </p>
+        <p style="margin:0 0 20px;">
+          This link expires in <strong>1 hour</strong>. If you did not request a reset, you can ignore this email.
+        </p>
+        <p style="margin:0 0 24px;">
+          <a href="${escapeHtml(resetUrl)}"
+             style="display:inline-block;background:#282a74;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;">
+            Choose a new password
+          </a>
+        </p>
+        <p style="margin:0;font-size:12px;color:#64748b;word-break:break-all;">
+          Or paste this URL into your browser:<br/>${escapeHtml(resetUrl)}
+        </p>
+      </div>
+    </div>
+  `
+
+  const text = [
+    `Hi ${name},`,
+    '',
+    `We received a request to reset the password for ${admin.email}.`,
+    'This link expires in 1 hour. If you did not request a reset, ignore this email.',
+    '',
+    resetUrl,
+    '',
+    'Imperial Co Admin',
+  ].join('\n')
+
+  return sendMailPayload(
+    {
+      from: env.mailFrom,
+      to: admin.email,
+      subject: 'Reset your Imperial Co admin password',
+      text,
+      html,
+    },
+    'password reset',
+  )
 }
 
 function escapeHtml(value) {

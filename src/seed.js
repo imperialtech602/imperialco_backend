@@ -14,14 +14,32 @@ export async function ensureAdminSeed() {
     knowledgeHub: true,
   }
 
+  // Bootstrap only: create the first super admin from ADMIN_EMAIL / ADMIN_PASSWORD.
+  // Do NOT overwrite password on every boot — that would undo change/forgot-password.
   if (existing) {
-    existing.passwordHash = await Admin.hashPassword(env.adminPassword)
-    existing.name = existing.name || 'Imperial Admin'
-    existing.role = 'superadmin'
-    existing.permissions = fullPermissions
-    existing.isActive = true
-    await existing.save()
-    console.log(`[seed] Admin updated: ${email}`)
+    let dirty = false
+    if (existing.role !== 'superadmin') {
+      existing.role = 'superadmin'
+      dirty = true
+    }
+    if (!existing.permissions?.products || !existing.permissions?.orders || !existing.permissions?.knowledgeHub) {
+      existing.permissions = fullPermissions
+      dirty = true
+    }
+    if (!existing.isActive) {
+      existing.isActive = true
+      dirty = true
+    }
+    if (!existing.name) {
+      existing.name = 'Imperial Admin'
+      dirty = true
+    }
+    if (dirty) {
+      await existing.save()
+      console.log(`[seed] Admin ensured (metadata): ${email}`)
+    } else {
+      console.log(`[seed] Admin already present: ${email}`)
+    }
     return existing
   }
 

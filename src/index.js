@@ -11,6 +11,7 @@ import productRoutes from './routes/products.js'
 import orderRoutes from './routes/orders.js'
 import userRoutes from './routes/users.js'
 import knowledgeRoutes from './routes/knowledge.js'
+import activityLogRoutes from './routes/activityLogs.js'
 import { ensureAdminSeed } from './seed.js'
 
 async function bootstrap() {
@@ -60,6 +61,7 @@ async function bootstrap() {
   app.use('/api/orders', orderRoutes)
   app.use('/api/users', userRoutes)
   app.use('/api/knowledge', knowledgeRoutes)
+  app.use('/api/activity-logs', activityLogRoutes)
 
   app.use(notFoundHandler)
   app.use(errorHandler)

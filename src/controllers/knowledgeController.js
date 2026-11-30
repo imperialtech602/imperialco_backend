@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { KnowledgePost } from '../models/KnowledgePost.js'
 import { AppError } from '../middleware/errorHandler.js'
+import { writeActivityLog } from '../utils/activityLog.js'
 
 const ctaButtonSchema = z.object({
   label: z.string().optional().default(''),
@@ -285,6 +286,14 @@ export async function createPost(req, res, next) {
           : resolvePublishedAt(body.publishedAt, undefined),
     })
     await post.populate('author', 'name email')
+    writeActivityLog({
+      req,
+      action: 'knowledge.create',
+      resourceType: 'knowledge',
+      resourceId: post._id,
+      resourceLabel: post.title,
+      meta: { slug: post.slug, status: post.status, isTemplate: post.isTemplate },
+    })
     res.status(201).json({ success: true, data: serializePost(post) })
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -320,6 +329,14 @@ export async function updatePost(req, res, next) {
 
     await post.save()
     await post.populate('author', 'name email')
+    writeActivityLog({
+      req,
+      action: 'knowledge.update',
+      resourceType: 'knowledge',
+      resourceId: post._id,
+      resourceLabel: post.title,
+      meta: { slug: post.slug, status: post.status, isTemplate: post.isTemplate },
+    })
     res.json({ success: true, data: serializePost(post) })
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -360,6 +377,17 @@ export async function duplicatePost(req, res, next) {
       author: req.admin._id,
     })
     await post.populate('author', 'name email')
+    writeActivityLog({
+      req,
+      action: 'knowledge.duplicate',
+      resourceType: 'knowledge',
+      resourceId: post._id,
+      resourceLabel: post.title,
+      meta: {
+        sourceId: source._id.toString(),
+        asTemplate: Boolean(flags.asTemplate),
+      },
+    })
     res.status(201).json({ success: true, data: serializePost(post) })
   } catch (error) {
     next(error)
@@ -370,6 +398,14 @@ export async function deletePost(req, res, next) {
   try {
     const post = await KnowledgePost.findByIdAndDelete(req.params.id)
     if (!post) throw new AppError('Post not found', 404)
+    writeActivityLog({
+      req,
+      action: 'knowledge.delete',
+      resourceType: 'knowledge',
+      resourceId: post._id,
+      resourceLabel: post.title,
+      meta: { slug: post.slug },
+    })
     res.json({ success: true, message: 'Post deleted' })
   } catch (error) {
     next(error)

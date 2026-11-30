@@ -28,8 +28,9 @@ Copy `.env.example` and set:
 
 - `MONGODB_URI`
 - `JWT_SECRET`
-- `ADMIN_EMAIL` / `ADMIN_PASSWORD`
-- `CLIENT_ORIGIN` (frontend URL)
+- `ADMIN_EMAIL` / `ADMIN_PASSWORD` — bootstrap credentials for the first super admin only (created on first boot if missing; password is not overwritten later)
+- `CLIENT_ORIGIN` (frontend URL; first origin is used in password-reset emails)
+- `RESEND_API_KEY` + `MAIL_FROM` — required for forgot-password emails
 - `CRON_SECRET` — required for `/api/products/sync/sheets`
 - `GOOGLE_SHEETS_SPREADSHEET_ID` / `GOOGLE_SHEETS_RANGE` / `GOOGLE_SHEETS_GID`
 - `GOOGLE_SERVICE_ACCOUNT_JSON` — recommended for private sheets
@@ -67,3 +68,11 @@ curl -X POST http://localhost:5000/api/products/sync/sheets \
 | `npm run dev` | Start API with watch |
 | `npm start` | Start API |
 | `npm run seed` | Ensure admin user exists |
+
+## Auth password flows
+
+| Endpoint | Auth | Purpose |
+| --- | --- | --- |
+| `POST /api/auth/forgot-password` | Public | Email a 1-hour reset link |
+| `POST /api/auth/reset-password` | Public (token) | Set a new password from the email link |
+| `POST /api/auth/change-password` | Admin JWT | Change password while signed in |

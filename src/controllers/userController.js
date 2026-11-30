@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { Admin } from '../models/Admin.js'
 import { AppError } from '../middleware/errorHandler.js'
+import { writeActivityLog } from '../utils/activityLog.js'
 
 const permissionsSchema = z.object({
   products: z.boolean().optional().default(false),
@@ -62,6 +63,14 @@ export async function createUser(req, res, next) {
       isActive: body.isActive,
     })
 
+    writeActivityLog({
+      req,
+      action: 'users.create',
+      resourceType: 'admin',
+      resourceId: user._id,
+      resourceLabel: user.email,
+      meta: { role: user.role, isActive: user.isActive },
+    })
     res.status(201).json({ success: true, data: user.toSafeJSON() })
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -110,6 +119,18 @@ export async function updateUser(req, res, next) {
     }
 
     await user.save()
+    writeActivityLog({
+      req,
+      action: 'users.update',
+      resourceType: 'admin',
+      resourceId: user._id,
+      resourceLabel: user.email,
+      meta: {
+        role: user.role,
+        isActive: user.isActive,
+        passwordChanged: Boolean(body.password),
+      },
+    })
     res.json({ success: true, data: user.toSafeJSON() })
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -126,6 +147,14 @@ export async function deleteUser(req, res, next) {
     }
     const user = await Admin.findByIdAndDelete(req.params.id)
     if (!user) throw new AppError('User not found', 404)
+    writeActivityLog({
+      req,
+      action: 'users.delete',
+      resourceType: 'admin',
+      resourceId: user._id,
+      resourceLabel: user.email,
+      meta: { role: user.role },
+    })
     res.json({ success: true, message: 'User deleted' })
   } catch (error) {
     next(error)
